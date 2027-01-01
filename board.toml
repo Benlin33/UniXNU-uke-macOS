@@ -111,7 +111,7 @@ board_id = 4
 # first_lba and last_lba are the GPT entry "userdata" of LUN 0, read from the tablet.
 [userdata]
 first_lba = 0x2d3000
-last_lba = 0x38417fa             # this unit: 58,988,539 x 4096 B = 225.0 GiB (12 GB reference: 0x3b147fa)
+last_lba = 0x3b147fa             # this unit (12GB RAM, read live 2027-01-01: sda32 start 23691264 size 471908312 x 512 B -> first 0x2d3000, last 0x3b147fa; 225.0 GiB window)
 lba_bytes = 4096
 windows = [
   { name = "OS", component = "OS" },
