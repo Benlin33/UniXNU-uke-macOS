@@ -152,3 +152,4 @@ jobs:
             UniXNU/out/uke/*/*/payload/payload.img
             UniXNU/out/uke/*/*/kernel/kernel.macho
             UniXNU/out/uke/*/*/package.manifest.json
+            UniXNU/out/uke/*/*/userdata/userdata-root.img
