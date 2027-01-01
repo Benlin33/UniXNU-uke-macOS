@@ -74,6 +74,38 @@ jobs:
           path: UniXNU-sm7675-common
 
       # The device firmware: board.toml [firmware] names Platforms/Xiaomi/ukePkg/uke.dsc and
+      # build-kernel-linux.yml fabricates link.filelist after the tolerated bootstrap link failure:
+      # with LTO the pass leaves justlto.o + nonltolink.filelist and never the final list, so the
+      # archive builders (xnu_symbols) die with "No XNU symbol names". The release kernel step lacks
+      # that step; patch the same fabrication into it, exactly as the Linux workflow does it.
+      - name: Patch the kernel step to fabricate link.filelist after the expected bootstrap link failure
+        working-directory: UniXNU
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('scripts/unixnu/kernel.py')
+          s = p.read_text()
+          if 'fabricated link.filelist' in s:
+              print('already patched'); raise SystemExit
+          anchor = "    # Revalidate the selected source and regenerate headers on every archive build."
+          assert anchor in s, 'kernel.py anchor missing'
+          add = (
+              "    obj = ctx.tree / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'\n"
+              "    justlto = obj / 'justlto.o'\n"
+              "    filelist = obj / 'link.filelist'\n"
+              "    if not filelist.is_file() and justlto.is_file():\n"
+              "        lines = [str(justlto)]\n"
+              "        nonlto = obj / 'nonltolink.filelist'\n"
+              "        if nonlto.is_file():\n"
+              "            lines += [line.strip() for line in nonlto.read_text().splitlines() if line.strip()]\n"
+              "        filelist.write_text('\\n'.join(lines) + '\\n')\n"
+              "        log('kernel: fabricated link.filelist from the bootstrap LTO objects')\n"
+          )
+          s = s.replace(anchor, add + anchor, 1)
+          p.write_text(s)
+          print('kernel.py patched')
+          PY
+
       # Resources/Configs/uke.toml of this checkout, and the boot image step takes it as --uefi.
       - name: Check out the device firmware
         uses: actions/checkout@v4
