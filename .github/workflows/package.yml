@@ -133,13 +133,26 @@ jobs:
             exit 1
           fi
 
+      # The payload build requires the preserved Data seed (CONFIG_XNU_OWNER_DATA_MOUNT). Instead of
+      # rebuilding it here (OS fetch + aea decrypt + grow, ~30 min), download the seed produced by
+      # build-uke-data-seed (data_gib=192, volume BB2462E2-...) - the same artifact hash-verified locally.
+      - name: Fetch the prepared 192 GiB Data seed
+        working-directory: UniXNU
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 53069286863 --repo "$GITHUB_REPOSITORY" -n uke-macos-data-seed-192g -D build/macos-data-seed
+          shasum -a 256 build/macos-data-seed/data.dbr build/macos-data-seed/data.dbr.sha256 2>/dev/null || shasum -a 256 build/macos-data-seed/data.dbr
+          test -s build/macos-data-seed/data.dbr
+
       - name: package
         working-directory: device
         env:
           UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
           GITHUB_TOKEN: ${{ github.token }}
           OS_PROFILE: ${{ inputs.os }}
-        run: scripts/package.sh --os "$OS_PROFILE" --uefi ../uefi-uke
+        run: scripts/package.sh --os "$OS_PROFILE" --uefi ../uefi-uke --data-ramdisk ../UniXNU/build/macos-data-seed/data.dbr
 
       - name: images
         uses: actions/upload-artifact@v4
