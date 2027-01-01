@@ -191,6 +191,15 @@ jobs:
           done
           [ "$ok" = 1 ]
 
+      # build-kernel-linux.yml step: clone the locked driver sources (ath11k/mac80211 for the
+      # WCN6750 WiFi build, Linux sources for QcomIris). Without them prepare-ath11k.py fails and
+      # archive-22-build-macos27-legacy-display dies.
+      - name: Fetch the locked driver sources (Ath12kWifi / QcomIris)
+        working-directory: device
+        run: |
+          python3 drivers/Ath12kWifi/tools/fetch-sources.py
+          python3 drivers/QcomIris/tools/fetch-sources.py
+
       - name: platform seed
         env:
           seed: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
