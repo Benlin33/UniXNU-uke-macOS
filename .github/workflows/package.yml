@@ -74,6 +74,41 @@ jobs:
           path: UniXNU-sm7675-common
 
       # The device firmware: board.toml [firmware] names Platforms/Xiaomi/ukePkg/uke.dsc and
+      # build-kernel-linux.yml's "Tolerate newer clang warning names & add kits/uke include" step:
+      # the framework's build-arm-driver.py only adds -I kits/sheng, so the uke board kit (package/
+      # materialized as kits/uke in the build tree, carrying ShengGmu.h etc.) is off the include path
+      # and component-Adreno740 dies with "ShengGmu.h file not found". Also tolerate the newer clang
+      # warning names in the board build scripts, exactly as the Linux workflow does.
+      - name: Tolerate newer clang warning names & add kits/uke include
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          targets = ['UniXNU/scripts/build-arm-driver.py',
+                     'device/scripts/build-native-legacy-display.py',
+                     'device/scripts/build-macos27-legacy-display.py',
+                     'device/scripts/build-native-adreno-kits.py',
+                     'device/scripts/build-adreno740-accelerator.py']
+          for name in targets:
+              p = pathlib.Path(name)
+              if not p.is_file():
+                  continue
+              s = p.read_text()
+              changed = False
+              if name == 'UniXNU/scripts/build-arm-driver.py' and "kits/uke" not in s:
+                  kit_anchor = "'-I', str(ROOT / 'kits/sheng')"
+                  if kit_anchor in s:
+                      s = s.replace(kit_anchor, "'-I', str(ROOT / 'kits/uke'), '-I', str(ROOT / 'kits/sheng')", 1)
+                      changed = True
+              if '-Wno-unknown-warning-option' not in s:
+                  anchor2 = "'-Wno-unused-parameter'"
+                  if anchor2 in s:
+                      s = s.replace(anchor2, anchor2 + ", '-Wno-unknown-warning-option'", 1)
+                      changed = True
+              if changed:
+                  p.write_text(s)
+                  print('patched:', name)
+          PY
+
       # build-kernel-linux.yml fabricates link.filelist after the tolerated bootstrap link failure:
       # with LTO the pass leaves justlto.o + nonltolink.filelist and never the final list, so the
       # archive builders (xnu_symbols) die with "No XNU symbol names". The release kernel step lacks
